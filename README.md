@@ -2,6 +2,12 @@
 
 赛博朋克风格的静态个人主页，内置 MLP 机器学习交互式可视化项目链接，可直接部署到 GitHub Pages。
 
+## 在线访问
+
+**网站地址：<https://AlwaysHappy13.github.io/My-website/>**
+
+MLP 演示：<https://AlwaysHappy13.github.io/My-website/mlp-visualization/index.html>
+
 ## 功能
 
 - 霓虹暗黑视觉：故障风标题、扫描线、透视网格、霓虹光效
@@ -29,12 +35,13 @@ python -m http.server 8000
 - `skills`：技术栈标签
 - `terminalLines`：终端打字机文案
 
-## 部署到 GitHub Pages
+## 部署信息
 
-1. 在 GitHub 上创建仓库 `AlwaysHappy13.github.io`（公开）。
-2. 将本目录所有文件提交到该仓库的 `main` 分支。
-3. 进入仓库 `Settings` → `Pages` → `Build and deployment`，Source 选择 `Deploy from a branch`，Branch 选择 `main` / `/ (root)`，保存。
-4. 几分钟后访问 `https://AlwaysHappy13.github.io`。
+本仓库已开启 GitHub Pages，从 `main` 分支根目录部署。
 
-MLP 仓库链接：<https://github.com/AlwaysHappy13/MLP->
-MLP 站内演示：`/mlp-visualization/index.html`。
+- 仓库地址：<https://github.com/AlwaysHappy13/My-website>
+- 网站地址：<https://AlwaysHappy13.github.io/My-website/>
+- MLP 源码仓库：<https://github.com/AlwaysHappy13/MLP->
+- MLP 站内演示：`/mlp-visualization/index.html`
+
+如需重新配置 Pages：进入仓库 `Settings` → `Pages` → `Build and deployment`，Source 选 `Deploy from a branch`，Branch 选 `main` / `/ (root)`，保存。
