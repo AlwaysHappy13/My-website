@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MLP 参数学习 · 实现与可视化</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:#f4f6fb;color:#1c2033;
+    font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1360px;margin:0 auto;padding:26px 22px 64px}
+  header .eyebrow{
+    display:inline-flex;align-items:center;gap:7px;
+    font-size:11.5px;letter-spacing:.6px;color:#5b52d6;font-weight:600;
+    background:#eef0ff;border:1px solid #dfe2ff;border-radius:999px;padding:4px 11px;margin-bottom:12px;
+  }
+  header .eyebrow i{width:6px;height:6px;border-radius:50%;background:#5b52d6;display:block}
+  h1{font-size:25px;line-height:1.3;margin:0 0 8px;letter-spacing:.2px;font-weight:650}
+  h1 span{color:#5b52d6}
+  header p.sub{margin:0 0 20px;color:#6b7185;font-size:13.5px;line-height:1.7;max-width:840px}
+  header code{background:#eceefa;color:#4b44b8;border-radius:5px;padding:1px 5px;font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+  .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:16px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{background:#fff;border:1px solid #e6e9f3;border-radius:14px;padding:15px 16px 14px;box-shadow:0 1px 2px rgba(22,26,60,.04)}
+  .card-hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:11px}
+  .card-hd h2{font-size:12.5px;margin:0;font-weight:650;color:#2a2f42;letter-spacing:.3px}
+  .card-hd .hint{font-size:11.5px;color:#8a90a6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .canvas-box{width:100%}
+  #boundary{display:block;width:100%;border-radius:10px;border:1px solid #eef0f7;cursor:crosshair;touch-action:none}
+  #net{display:block;width:100%}
+  #loss{display:block;width:100%;height:150px}
+
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:11px;font-size:11.5px;color:#5c6379}
+  .legend .item{display:flex;align-items:center;gap:6px}
+  .legend .dot{width:9px;height:9px;border-radius:3px;display:block}
+  .legend .sep{flex:1}
+
+  .ctl-check{display:flex;align-items:center;gap:8px;font-size:12px;color:#5c6379;cursor:pointer;user-select:none}
+  .ctl-check input{accent-color:#5b52d6;width:14px;height:14px;cursor:pointer;margin:0}
+  .ctl-check span b{color:#3a3f58}
+  .scene{margin-top:11px;background:#f8f9fe;border:1px solid #eef0f8;border-radius:10px;padding:10px 12px}
+  .scene-tt{font-size:12.5px;font-weight:650;color:#3a3f58;margin-bottom:4px}
+  .scene-story{font-size:11.5px;color:#6b7185;line-height:1.75}
+  .explain{display:flex;flex-direction:column;gap:10px}
+  .ex-row{display:flex;gap:10px;align-items:flex-start}
+  .ex-tag{flex:0 0 48px;text-align:center;font-size:11px;font-weight:600;color:#5b52d6;background:#eef0ff;border-radius:6px;padding:3px 0;margin-top:2px}
+  .ex-row>div{font-size:12px;color:#545b72;line-height:1.75;min-width:0}
+  .ex-row b{color:#3a3f58}
+
+  /* controls */
+  .ctl-row{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+  .ctl-row + .ctl-row{margin-top:11px}
+  button{
+    font-family:inherit;font-size:12.5px;font-weight:600;border-radius:9px;padding:8px 15px;
+    border:1px solid #dfe2ee;background:#fff;color:#343a52;cursor:pointer;transition:.15s;
+  }
+  button:hover{border-color:#c3c8dd;background:#fafbff}
+  button.primary{background:#5b52d6;border-color:#5b52d6;color:#fff;box-shadow:0 2px 8px rgba(91,82,214,.22)}
+  button.primary:hover{background:#4d45c4;border-color:#4d45c4}
+  button.ghost{color:#6b7185}
+  .field{display:flex;flex-direction:column;gap:5px;flex:1 1 110px;min-width:104px}
+  .field label{font-size:11px;color:#868da3;letter-spacing:.2px;display:flex;justify-content:space-between}
+  .field label b{color:#4b51a8;font-weight:600;font-variant-numeric:tabular-nums}
+  select{
+    font-family:inherit;font-size:12.5px;color:#2a2f42;background:#fbfcff;
+    border:1px solid #dfe2ee;border-radius:8px;padding:7px 8px;cursor:pointer;outline:none;
+  }
+  select:focus{border-color:#a9a3ee;box-shadow:0 0 0 3px rgba(91,82,214,.1)}
+  input[type=range]{width:100%;accent-color:#5b52d6;height:16px;cursor:pointer}
+
+  /* heatmap */
+  #heat{display:flex;flex-direction:column;gap:9px}
+  .heat-block{display:flex;flex-direction:column;gap:4px}
+  .heat-cap{font-size:10.5px;color:#8a90a6;display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+  .heat-cap b{color:#5b6280;font-weight:600}
+  .heat-cv{display:block;width:100%;border-radius:5px}
+  .heat-scale{display:flex;align-items:center;gap:7px;margin-top:9px;font-size:10.5px;color:#8a90a6}
+  .heat-scale .bar{flex:1;height:7px;border-radius:4px;background:linear-gradient(90deg,#2563eb,#f8fafc,#f97316)}
+
+  /* stats */
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+  .stat{background:#f8f9fe;border:1px solid #eef0f8;border-radius:9px;padding:8px 10px}
+  .stat .k{font-size:10.5px;color:#8a90a6;margin-bottom:3px}
+  .stat .v{font-size:16px;font-weight:650;color:#2a2f42;font-variant-numeric:tabular-nums;line-height:1.2}
+  .stat .v small{font-size:10.5px;font-weight:500;color:#8a90a6;margin-left:2px}
+  .gn{display:flex;flex-direction:column;gap:4px}
+  .gn + .gn{margin-top:7px}
+  .gn-hd{display:flex;justify-content:space-between;font-size:10.5px;color:#7a8199;font-family:ui-monospace,Menlo,monospace}
+  .gn-hd em{font-style:normal;color:#4b51a8;font-weight:600}
+  .bar{height:6px;border-radius:4px;background:#eef0f8;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#7d76e8,#5b52d6);transition:width .18s}
+
+  details{border-top:1px solid #eef0f7;margin-top:12px;padding-top:10px}
+  details summary{font-size:11.5px;color:#5b52d6;cursor:pointer;font-weight:600;outline:none}
+  details .math{margin-top:9px;display:flex;flex-direction:column;gap:7px;font-size:11.5px;color:#545b72;line-height:1.7}
+  details .math div{display:flex;gap:8px;align-items:baseline}
+  details .math span.tag{flex:0 0 34px;color:#9aa0b6;font-size:10.5px}
+  details .math code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f7f8fd;border:1px solid #eef0f8;border-radius:5px;padding:2px 6px;font-size:11px;color:#3b4262;white-space:normal}
+
+  @media (max-width:980px){
+    .grid{grid-template-columns:minmax(0,1fr)}
+    h1{font-size:21px}
+    .stat-grid{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow"><i></i>从零实现 · 无需任何库</div>
+    <h1>MLP 是怎么把参数<span>学</span>出来的</h1>
+    <p class="sub">
+      一个 <code>2 → 16 → 16 → C</code> 的多层感知机用原生 JavaScript 实现：前向传播算输出、交叉熵算损失、反向传播算梯度、动量 SGD 更新 <code>W</code> 和 <code>b</code>。
+      左边是网络在二维平面上学到的决策边界，右边是每一层的权重矩阵 —— 你会亲眼看到那些色块从随机噪声变成有结构的形状。
+      鼠标划过左侧画布，可以看到任意一点在网络中的逐层激活值。
+    </p>
+  </header>
+
+  <div class="grid">
+    <!-- ================= 左列 ================= -->
+    <div class="col">
+      <div class="card">
+        <div class="card-hd">
+          <h2>决策边界 · 模型输出</h2>
+          <span class="hint" id="probeHint">移动鼠标查看单点前向传播</span>
+        </div>
+        <div class="canvas-box"><canvas id="boundary"></canvas></div>
+        <div class="legend" id="legend"></div>
+        <div class="scene" id="scene"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <h2>损失曲线 · 交叉熵</h2>
+          <span class="hint" id="lossHint">—</span>
+        </div>
+        <canvas id="loss"></canvas>
+      </div>
+
+      <div class="card" id="explainCard">
+        <div class="card-hd">
+          <h2>生活化解读 · 这个网络像一家小公司</h2>
+          <span class="hint">同一套结构，就是现实中大量二分类模型的雏形</span>
+        </div>
+        <div class="explain">
+          <div class="ex-row"><span class="ex-tag">输入</span><div>两位实习生各带回一条情报：<b id="exIn1">指标 x₁</b> 和 <b id="exIn2">指标 x₂</b>。现实里它们可以是「月收入 / 历史还款分」（信贷风控）、「肿瘤半径 / 纹理」（医学诊断）、「浏览时长 / 加购次数」（转化预测）——结构完全一样，只是情报从 2 条变成几百条。</div></div>
+          <div class="ex-row"><span class="ex-tag">隐藏层</span><div>16 位中层主管，每人手里一张「评分表」（就是右侧热力图里 W⁽¹⁾ 的每一行）：按表给两条情报加权打分，加上自己的立场（偏置 b），再决定发言多少——ReLU 是「不达标就闭嘴」，Tanh 是「敢说反话」。</div></div>
+          <div class="ex-row"><span class="ex-tag">输出</span><div>总经理把 16 位主管的意见再加权汇总（W⁽²⁾），softmax 折算成各结论的概率，取最大者作为最终判断。</div></div>
+          <div class="ex-row"><span class="ex-tag">训练</span><div>每次判错开复盘会：错误沿流程倒着追责（反向传播），每位主管按「自己该负多少责任」（梯度）微调评分表。学习率 η 就是整改力度——太大全公司来回摇摆，太小磨洋工。</div></div>
+          <div class="ex-row"><span class="ex-tag">热力图</span><div>训练前评分图像雪花噪点，训练后出现整齐的条带——那是 16 位主管达成「共识」的样子。每次点「重置参数」，相当于换一批新人重新开会。</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= 右列 ================= -->
+    <div class="col">
+      <div class="card">
+        <div class="card-hd"><h2>训练控制台</h2><span class="hint" id="statusHint">已暂停</span></div>
+        <div class="ctl-row">
+          <button id="playBtn" class="primary">开始训练</button>
+          <button id="stepBtn">单步</button>
+          <button id="resetBtn" class="ghost">重置参数</button>
+        </div>
+        <div class="ctl-row">
+          <label class="ctl-check"><input type="checkbox" id="sceneMode" checked><span><b>生活场景模式</b>：把数据集和坐标轴翻译成日常问题</span></label>
+        </div>
+        <div class="ctl-row">
+          <div class="field">
+            <label>数据集 / 场景</label>
+            <select id="dataset">
+              <option value="spiral">通勤模式（三臂螺旋）</option>
+              <option value="circles">信号覆盖（同心圆环）</option>
+              <option value="moons">睡眠质量（双月牙）</option>
+              <option value="xor">周末计划（异或 XOR）</option>
+              <option value="blobs">水果分拣（三团簇）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>隐层结构</label>
+            <select id="hidden">
+              <option value="8">8</option>
+              <option value="16">16</option>
+              <option value="8x2">8 × 2</option>
+              <option value="16x2" selected>16 × 2</option>
+              <option value="32x2">32 × 2</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>激活函数</label>
+            <select id="act">
+              <option value="tanh" selected>Tanh</option>
+              <option value="relu">ReLU</option>
+              <option value="sigmoid">Sigmoid</option>
+            </select>
+          </div>
+        </div>
+        <div class="ctl-row">
+          <div class="field">
+            <label>学习率 η <b id="lrVal">0.080</b></label>
+            <input id="lr" type="range" min="1" max="60" value="8" />
+          </div>
+          <div class="field">
+            <label>速度 (步/帧) <b id="speedVal">4</b></label>
+            <input id="speed" type="range" min="1" max="16" value="4" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <h2>网络结构 · 实时激活</h2>
+          <span class="hint" id="netHint">橙色为正向权重，蓝色为负向</span>
+        </div>
+        <canvas id="net"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><h2>参数矩阵 W · 学习过程</h2><span class="hint" id="paramHint">—</span></div>
+        <div id="heat"></div>
+        <div class="heat-scale">
+          <span>负</span><div class="bar"></div><span>正</span>
+        </div>
+        <details>
+          <summary>公式与实现要点</summary>
+          <div class="math">
+            <div><span class="tag">前向</span><code>a⁽ˡ⁾ = σ(W⁽ˡ⁾·a⁽ˡ⁻¹⁾ + b⁽ˡ⁾)，输出层用 softmax</code></div>
+            <div><span class="tag">损失</span><code>L = −(1/N) Σ log p(yᵢ | xᵢ)</code></div>
+            <div><span class="tag">反向</span><code>δ⁽ᴸ⁾ = p − y ；δ⁽ˡ⁾ = (W⁽ˡ⁺¹⁾ᵀ δ⁽ˡ⁺¹⁾) ⊙ σ′(z⁽ˡ⁾)</code></div>
+            <div><span class="tag">梯度</span><code>∂L/∂W⁽ˡ⁾ = δ⁽ˡ⁾ (a⁽ˡ⁻¹⁾)ᵀ ，∂L/∂b⁽ˡ⁾ = δ⁽ˡ⁾</code></div>
+            <div><span class="tag">更新</span><code>v ← μv − η·∂L/∂W ；W ← W + v  （μ = 0.9）</code></div>
+            <div><span class="tag">初始化</span><code>W ~ N(0, 2/fan_in) 或 N(0, 1/fan_in)，b = 0</code></div>
+          </div>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-hd"><h2>训练指标</h2><span class="hint" id="accHint">—</span></div>
+        <div class="stat-grid" id="statGrid"></div>
+        <div id="gradBox"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ============================================================
+  // 0. 基础工具
+  // ============================================================
+  var $ = function (s) { return document.querySelector(s); };
+  var COLORS = ['#6366f1', '#f59e0b', '#10b981', '#ec4899'];
+  var DOMAIN = 1.3;             // 输入空间 [-1.3, 1.3]^2
+
+  // 生活场景映射：把抽象数据集翻译成日常问题（数据形状不变，只换语义）
+  var SCENES = {
+    spiral: {
+      title: '🚇 城市通勤模式识别',
+      ax: '时间（早 → 晚）', ay: '出行距离（远 ↑ 近）',
+      in1: '出行时刻（早高峰程度）', in2: '这趟出行的距离',
+      classes: ['早高峰通勤', '晚高峰返程', '周末休闲'],
+      story: '早高峰人群从住宅区涌向园区，晚高峰反向折返，周末的人随意游走——三股人流在「时间 × 距离」平面上缠成螺旋。一条直线根本切不开它，两个隐藏层把边界学成了弯弯绕绕的形状：这正是隐藏层存在的意义。'
+    },
+    circles: {
+      title: '📶 手机信号覆盖判定',
+      ax: '东西方向 →', ay: '南北方向 ↑',
+      in1: '用户相对基站的东西位置', in2: '用户相对基站的南北位置',
+      classes: ['核心 5G 区', '普通 4G 区'],
+      story: '信号强弱只取决于离基站的距离：内圈享受 5G，外圈只有 4G。决策边界是一整圈环——任何直线都切不出来，而 MLP 通过隐藏层学会了「先算距离，再下结论」。'
+    },
+    moons: {
+      title: '😴 睡眠质量预测',
+      ax: '咖啡因摄入量 →', ay: '当日运动量 ↑',
+      in1: '今天喝了多少咖啡/奶茶', in2: '今天的运动量',
+      classes: ['睡得好', '睡不好'],
+      story: '咖啡因和运动量都适中时睡得香；「下午狂灌咖啡续命」和「深夜报复性撸铁」两个极端都睡不好。两类区域相互咬合成两道月牙，模型要在咬合的缝隙里划出一条曲线。'
+    },
+    xor: {
+      title: '🤔 周末计划纠结度',
+      ax: '天气晴朗度 →', ay: '心情指数 ↑',
+      in1: '天气晴朗度', in2: '心情指数',
+      classes: ['计划确定', '开始纠结'],
+      story: '天气好 + 心情好 → 果断出门；都不好 → 果断宅家；偏偏「一好一差」最纠结。这就是著名的异或（XOR）问题——1969 年它一度让单层感知机被判「死刑」，而带隐藏层的 MLP 正是为解决它而生。'
+    },
+    blobs: {
+      title: '🍓 水果分拣流水线',
+      ax: '甜度 →', ay: '软度 ↑',
+      in1: '糖度仪读数（甜度）', in2: '硬度仪读数（软度）',
+      classes: ['偏生', '最佳', '过熟'],
+      story: '流水线按甜度和软度把草莓分进三筐：偏生、最佳、过熟。三个团簇边界清晰，是模型最容易学的一类问题——现实中的垃圾邮件识别、疾病筛查大体也是这种「团簇分类」，只是特征从 2 个变成几百个。'
+    }
+  };
+  var rgbCache = {};
+
+  function hexToRgb(h) {
+    if (rgbCache[h]) return rgbCache[h];
+    var n = parseInt(h.slice(1), 16);
+    var c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    rgbCache[h] = c;
+    return c;
+  }
+  function randn() {
+    var u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  function argmax(a) {
+    var bi = 0;
+    for (var i = 1; i < a.length; i++) if (a[i] > a[bi]) bi = i;
+    return bi;
+  }
+  function softmax(z) {
+    var m = -Infinity, i;
+    for (i = 0; i < z.length; i++) if (z[i] > m) m = z[i];
+    var e = new Array(z.length), s = 0;
+    for (i = 0; i < z.length; i++) { e[i] = Math.exp(z[i] - m); s += e[i]; }
+    for (i = 0; i < z.length; i++) e[i] /= s;
+    return e;
+  }
+  function activateArr(z, fn) {
+    var out = new Array(z.length);
+    for (var i = 0; i < z.length; i++) out[i] = activate(z[i], fn);
+    return out;
+  }
+  function activate(v, fn) {
+    if (fn === 'relu') return v > 0 ? v : 0;
+    if (fn === 'sigmoid') return 1 / (1 + Math.exp(-v));
+    return Math.tanh(v);
+  }
+  function actDeriv(z, fn) {
+    if (fn === 'relu') return z > 0 ? 1 : 0;
+    if (fn === 'sigmoid') { var s = 1 / (1 + Math.exp(-z)); return s * (1 - s); }
+    var t = Math.tanh(z);
+    return 1 - t * t;
+  }
+  function fitCanvas(cv, w, h) {
+    var dpr = window.devicePixelRatio || 1;
+    var pw = Math.max(1, Math.round(w * dpr));
+    var ph = Math.max(1, Math.round(h * dpr));
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    cv.style.width = w + 'px';
+    cv.style.height = h + 'px';
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+
+  // ============================================================
+  // 1. 全局状态
+  // ============================================================
+  var state = {
+    sizes: [2, 16, 16, 3],
+    act: 'tanh',
+    lr: 0.08,
+    momentum: 0.9,
+    dataset: 'spiral',
+    sceneMode: true,
+    data: [],
+    classes: 3,
+    W: [], B: [], vW: [], vB: [],
+    gradNorm: [],
+    step: 0,
+    losses: [],          // [{s, l}]
+    running: false,
+    speed: 4,
+    loss: 0,
+    acc: 0,
+    hover: null,         // {x, y}
+    dirty: true,
+    frame: 0
+  };
+
+  // ============================================================
+  // 2. 数据生成
+  // ============================================================
+  function genData(name) {
+    var data = [], i, c, t, r, x, y;
+
+    if (name === 'spiral') {
+      var per = 130;
+      for (c = 0; c < 3; c++) {
+        for (i = 0; i < per; i++) {
+          r = 0.1 + 0.92 * (i / per);
+          t = c * 2 * Math.PI / 3 + (i / per) * Math.PI * 1.45 + randn() * 0.06;
+          x = r * Math.sin(t);
+          y = r * Math.cos(t);
+          data.push({ x: [x + randn() * 0.025, y + randn() * 0.025], y: c });
+        }
+      }
+      return { data: data, classes: 3 };
+    }
+
+    if (name === 'circles') {
+      for (c = 0; c < 2; c++) {
+        for (i = 0; i < 170; i++) {
+          t = Math.random() * Math.PI * 2;
+          r = c === 0 ? 0.15 + Math.random() * 0.26 : 0.66 + Math.random() * 0.34;
+          data.push({ x: [r * Math.cos(t) + randn() * 0.03, r * Math.sin(t) + randn() * 0.03], y: c });
+        }
+      }
+      return { data: data, classes: 2 };
+    }
+
+    if (name === 'moons') {
+      for (c = 0; c < 2; c++) {
+        for (i = 0; i < 170; i++) {
+          t = Math.PI * (i / 170);
+          if (c === 0) { x = Math.cos(t) * 0.85; y = Math.sin(t) * 0.85 - 0.2; }
+          else { x = -Math.cos(t) * 0.85; y = -Math.sin(t) * 0.85 + 0.2; }
+          if (c === 1) x = x * 0.85;
+          data.push({ x: [x + randn() * 0.05, y + randn() * 0.05], y: c });
+        }
+      }
+      return { data: data, classes: 2 };
+    }
+
+    if (name === 'xor') {
+      var corners = [[-0.62, -0.62], [-0.62, 0.62], [0.62, -0.62], [0.62, 0.62]];
+      for (i = 0; i < corners.length; i++) {
+        var lab = corners[i][0] * corners[i][1] > 0 ? 0 : 1;
+        for (var j = 0; j < 65; j++) {
+          data.push({
+            x: [corners[i][0] + randn() * 0.16, corners[i][1] + randn() * 0.16],
+            y: lab
+          });
+        }
+      }
+      return { data: data, classes: 2 };
+    }
+
+    // blobs
+    var centers = [[-0.62, 0.5], [0.6, 0.42], [0.0, -0.6]];
+    for (c = 0; c < 3; c++) {
+      for (i = 0; i < 120; i++) {
+        data.push({
+          x: [centers[c][0] + randn() * 0.16, centers[c][1] + randn() * 0.16],
+          y: c
+        });
+      }
+    }
+    return { data: data, classes: 3 };
+  }
+
+  // ============================================================
+  // 3. 参数初始化
+  // ============================================================
+  function initParams() {
+    var sizes = state.sizes, L = sizes.length - 1;
+    state.W = []; state.B = []; state.vW = []; state.vB = []; state.gradNorm = [];
+    for (var l = 0; l < L; l++) {
+      var fanIn = sizes[l], fanOut = sizes[l + 1];
+      var scale = Math.sqrt((state.act === 'relu' ? 2 : 1) / fanIn);
+      var W = [], B = [], vW = [], vB = [];
+      for (var o = 0; o < fanOut; o++) {
+        var row = new Array(fanIn), zrow = new Array(fanIn);
+        for (var i = 0; i < fanIn; i++) { row[i] = randn() * scale; zrow[i] = 0; }
+        W.push(row); B.push(0); vW.push(zrow); vB.push(0);
+      }
+      state.W.push(W); state.B.push(B); state.vW.push(vW); state.vB.push(vB);
+      state.gradNorm.push(0);
+    }
+  }
+
+  // ============================================================
+  // 4. 前向 / 反向 / 更新
+  // ============================================================
+  function forward(x) {
+    var sizes = state.sizes, W = state.W, B = state.B, act = state.act;
+    var L = sizes.length - 1;
+    var acts = [x], zs = [], a = x;
+    for (var l = 0; l < L; l++) {
+      var z = new Array(sizes[l + 1]);
+      var wl = W[l], bl = B[l], inN = sizes[l];
+      for (var o = 0; o < sizes[l + 1]; o++) {
+        var s = bl[o], row = wl[o];
+        for (var i = 0; i < inN; i++) s += row[i] * a[i];
+        z[o] = s;
+      }
+      zs.push(z);
+      a = (l === L - 1) ? softmax(z) : activateArr(z, act);
+      acts.push(a);
+    }
+    return { acts: acts, zs: zs, out: a };
+  }
+
+  function trainStep() {
+    var sizes = state.sizes, W = state.W, B = state.B, act = state.act;
+    var L = sizes.length - 1, data = state.data, n = data.length;
+    if (!n) return;
+
+    var dW = [], dB = [], l, o, i;
+    for (l = 0; l < L; l++) {
+      var rw = [], rb = new Array(sizes[l + 1]).fill(0);
+      for (o = 0; o < sizes[l + 1]; o++) rw.push(new Array(sizes[l]).fill(0));
+      dW.push(rw); dB.push(rb);
+    }
+
+    var loss = 0, correct = 0;
+
+    for (var s = 0; s < n; s++) {
+      var p = data[s];
+      var f = forward(p.x);
+      var out = f.out, acts = f.acts, zs = f.zs;
+
+      loss += -Math.log(Math.max(out[p.y], 1e-9));
+      if (argmax(out) === p.y) correct++;
+
+      // δ⁽ᴸ⁾ = p − y
+      var dz = new Array(sizes[L]);
+      for (o = 0; o < sizes[L]; o++) dz[o] = out[o];
+      dz[p.y] -= 1;
+
+      for (l = L - 1; l >= 0; l--) {
+        var aPrev = acts[l], gw = dW[l], gb = dB[l], wl = W[l];
+        for (o = 0; o < sizes[l + 1]; o++) {
+          var g = dz[o];
+          gb[o] += g;
+          var rowG = gw[o];
+          for (i = 0; i < sizes[l]; i++) rowG[i] += g * aPrev[i];
+        }
+        if (l > 0) {
+          var da = new Array(sizes[l]).fill(0);
+          for (o = 0; o < sizes[l + 1]; o++) {
+            var gg = dz[o], wr = wl[o];
+            for (i = 0; i < sizes[l]; i++) da[i] += wr[i] * gg;
+          }
+          var zp = zs[l - 1], ndz = new Array(sizes[l]);
+          for (i = 0; i < sizes[l]; i++) ndz[i] = da[i] * actDeriv(zp[i], act);
+          dz = ndz;
+        }
+      }
+    }
+
+    // 平均梯度 + 记录范数
+    for (l = 0; l < L; l++) {
+      var norm = 0;
+      for (o = 0; o < sizes[l + 1]; o++) {
+        dB[l][o] /= n;
+        norm += dB[l][o] * dB[l][o];
+        for (i = 0; i < sizes[l]; i++) {
+          dW[l][o][i] /= n;
+          norm += dW[l][o][i] * dW[l][o][i];
+        }
+      }
+      state.gradNorm[l] = Math.sqrt(norm);
+    }
+
+    // 动量 SGD：v ← μv − ηg ; θ ← θ + v
+    var mu = state.momentum, lr = state.lr;
+    for (l = 0; l < L; l++) {
+      for (o = 0; o < sizes[l + 1]; o++) {
+        var vb = mu * state.vB[l][o] - lr * dB[l][o];
+        state.vB[l][o] = vb;
+        B[l][o] += vb;
+        for (i = 0; i < sizes[l]; i++) {
+          var vw = mu * state.vW[l][o][i] - lr * dW[l][o][i];
+          state.vW[l][o][i] = vw;
+          W[l][o][i] += vw;
+        }
+      }
+    }
+
+    state.step++;
+    state.loss = loss / n;
+    state.acc = correct / n;
+    state.losses.push({ s: state.step, l: state.loss });
+    if (state.losses.length > 1500) {
+      var dec = [];
+      for (i = 0; i < state.losses.length; i += 2) dec.push(state.losses[i]);
+      state.losses = dec;
+    }
+  }
+
+  // ============================================================
+  // 5. 决策边界绘制
+  // ============================================================
+  function toScreen(x, y, w, h) {
+    return [(x / DOMAIN * 0.5 + 0.5) * w, (0.5 - y / DOMAIN * 0.5) * h];
+  }
+
+  function drawBoundary() {
+    var cv = $('#boundary');
+    var box = cv.parentElement;
+    var w = Math.max(140, box.clientWidth);
+    var h = w;
+    var ctx = fitCanvas(cv, w, h);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w, h);
+
+    var G = 56;
+    var off = document.createElement('canvas');
+    off.width = G; off.height = G;
+    var octx = off.getContext('2d');
+    var img = octx.createImageData(G, G);
+    var cols = state.classes;
+
+    for (var gy = 0; gy < G; gy++) {
+      for (var gx = 0; gx < G; gx++) {
+        var x = ((gx + 0.5) / G - 0.5) * 2 * DOMAIN;
+        var y = (0.5 - (gy + 0.5) / G) * 2 * DOMAIN;
+        var out = forward([x, y]).out;
+        var bi = 0, bp = -1;
+        for (var i = 0; i < cols; i++) if (out[i] > bp) { bp = out[i]; bi = i; }
+        var rgb = hexToRgb(COLORS[bi]);
+        var k = (gy * G + gx) * 4;
+        img.data[k] = rgb[0];
+        img.data[k + 1] = rgb[1];
+        img.data[k + 2] = rgb[2];
+        img.data[k + 3] = Math.round(26 + 150 * Math.pow(bp, 1.35));
+      }
+    }
+    octx.putImageData(img, 0, 0);
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(off, 0, 0, G, G, 0, 0, w, h);
+
+    // 轴标签（生活场景模式下使用日常语义）
+    var sc = SCENES[state.dataset];
+    ctx.font = '10.5px system-ui,sans-serif';
+    ctx.fillStyle = 'rgba(40,46,70,.55)';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    ctx.fillText(state.sceneMode && sc ? sc.ay : 'x₂ ↑', 10, 8);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(state.sceneMode && sc ? sc.ax : 'x₁ →', w - 10, h - 6);
+    ctx.textBaseline = 'alphabetic';
+
+    // 样本点
+    for (var s = 0; s < state.data.length; s++) {
+      var p = state.data[s];
+      var pt = toScreen(p.x[0], p.x[1], w, h);
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], 3.4, 0, Math.PI * 2);
+      ctx.fillStyle = COLORS[p.y % COLORS.length];
+      ctx.fill();
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = 'rgba(255,255,255,.75)';
+      ctx.stroke();
+    }
+
+    // 鼠标探针
+    if (state.hover) {
+      var hp = toScreen(state.hover.x, state.hover.y, w, h);
+      ctx.beginPath();
+      ctx.arc(hp[0], hp[1], 6.5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(hp[0], hp[1], 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#111827';
+      ctx.fill();
+    }
+  }
+
+  // ============================================================
+  // 6. 损失曲线
+  // ============================================================
+  function drawLoss() {
+    var cv = $('#loss');
+    var w = Math.max(160, cv.parentElement.clientWidth - 32);
+    var h = 150;
+    var ctx = fitCanvas(cv, w, h);
+    ctx.clearRect(0, 0, w, h);
+
+    var padL = 30, padR = 8, padT = 10, padB = 18;
+    var iw = w - padL - padR, ih = h - padT - padB;
+
+    var arr = state.losses;
+    var maxL = 0.02;
+    for (var i = 0; i < arr.length; i++) if (arr[i].l > maxL) maxL = arr[i].l;
+    maxL = Math.ceil(maxL * 1.15 * 10) / 10;
+    var maxS = arr.length ? arr[arr.length - 1].s : 1;
+    if (maxS < 1) maxS = 1;
+
+    // 网格
+    ctx.strokeStyle = '#f0f2f9';
+    ctx.lineWidth = 1;
+    for (var g = 0; g <= 4; g++) {
+      var yy = padT + ih * g / 4;
+      ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(w - padR, yy); ctx.stroke();
+      ctx.fillStyle = '#a6acbf';
+      ctx.font = '10px system-ui,sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((maxL * (1 - g / 4)).toFixed(2), padL - 6, yy);
+    }
+
+    if (arr.length > 1) {
+      // 面积
+      var grad = ctx.createLinearGradient(0, padT, 0, padT + ih);
+      grad.addColorStop(0, 'rgba(91,82,214,.18)');
+      grad.addColorStop(1, 'rgba(91,82,214,0)');
+      ctx.beginPath();
+      ctx.moveTo(padL, padT + ih);
+      for (var j = 0; j < arr.length; j++) {
+        var px = padL + iw * (arr[j].s / maxS);
+        var py = padT + ih * (1 - arr[j].l / maxL);
+        ctx.lineTo(px, py);
+      }
+      ctx.lineTo(padL + iw, padT + ih);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // 折线
+      ctx.beginPath();
+      for (var k = 0; k < arr.length; k++) {
+        var qx = padL + iw * (arr[k].s / maxS);
+        var qy = padT + ih * (1 - arr[k].l / maxL);
+        if (k === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy);
+      }
+      ctx.strokeStyle = '#5b52d6';
+      ctx.lineWidth = 1.8;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      // 末点
+      var last = arr[arr.length - 1];
+      var lx = padL + iw * (last.s / maxS);
+      var ly = padT + ih * (1 - last.l / maxL);
+      ctx.beginPath();
+      ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#5b52d6';
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#a6acbf';
+    ctx.font = '10px system-ui,sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('0', padL, h - 6);
+    ctx.textAlign = 'right';
+    ctx.fillText(maxS + ' 步', w - padR, h - 6);
+  }
+
+  // ============================================================
+  // 7. 网络结构图
+  // ============================================================
+  function diverging(t) {
+    // t ∈ [-1,1]：负 → 蓝，正 → 橙
+    var base = [248, 250, 252];
+    var target = t >= 0 ? [249, 115, 22] : [37, 99, 235];
+    var a = Math.min(1, Math.abs(t));
+    var e = Math.pow(a, 0.75);
+    return 'rgb(' + Math.round(base[0] + (target[0] - base[0]) * e) + ',' +
+      Math.round(base[1] + (target[1] - base[1]) * e) + ',' +
+      Math.round(base[2] + (target[2] - base[2]) * e) + ')';
+  }
+
+  function drawNet() {
+    var cv = $('#net');
+    var w = Math.max(200, cv.parentElement.clientWidth - 32);
+    var h = 248;
+    var ctx = fitCanvas(cv, w, h);
+    ctx.clearRect(0, 0, w, h);
+
+    var sizes = state.sizes, L = sizes.length - 1;
+    var sc = SCENES[state.dataset];
+    var sceneOn = state.sceneMode && !!sc;
+    var padX = 30, padY = 26, padR = sceneOn ? 74 : 30;
+    var colX = [];
+    for (var l = 0; l <= L; l++) colX.push(padX + (w - padX - padR) * l / L);
+
+    var maxN = 0;
+    for (var i = 0; i < sizes.length; i++) maxN = Math.max(maxN, sizes[i]);
+    var gap = Math.min(26, (h - 2 * padY - 14) / Math.max(1, maxN - 1));
+
+    var pos = [];
+    for (var li = 0; li <= L; li++) {
+      var n = sizes[li], arr = [];
+      for (var k = 0; k < n; k++) {
+        var cy = h / 2 + (k - (n - 1) / 2) * gap;
+        arr.push([colX[li], cy]);
+      }
+      pos.push(arr);
+    }
+
+    // 激活值：悬停点优先，否则取第一个样本
+    var probe = state.hover ? [state.hover.x, state.hover.y]
+      : (state.data.length ? state.data[0].x : [0, 0]);
+    var acts = forward(probe).acts;
+
+    // 权重幅值归一化
+    var maxAbs = [];
+    for (var wl = 0; wl < L; wl++) {
+      var m = 1e-9;
+      for (var o = 0; o < sizes[wl + 1]; o++)
+        for (var p = 0; p < sizes[wl]; p++) m = Math.max(m, Math.abs(state.W[wl][o][p]));
+      maxAbs.push(m);
+    }
+
+    // 边
+    for (var l2 = 0; l2 < L; l2++) {
+      var wm = maxAbs[l2];
+      for (var o2 = 0; o2 < sizes[l2 + 1]; o2++) {
+        for (var i2 = 0; i2 < sizes[l2]; i2++) {
+          var wv = state.W[l2][o2][i2];
+          var ratio = Math.min(1, Math.abs(wv) / wm);
+          var alpha = 0.045 + 0.42 * Math.pow(ratio, 0.85);
+          var a1 = pos[l2][i2], a2 = pos[l2 + 1][o2];
+          ctx.beginPath();
+          ctx.moveTo(a1[0], a1[1]);
+          ctx.lineTo(a2[0], a2[1]);
+          ctx.strokeStyle = wv >= 0
+            ? 'rgba(249,115,22,' + alpha.toFixed(3) + ')'
+            : 'rgba(37,99,235,' + alpha.toFixed(3) + ')';
+          ctx.lineWidth = 0.4 + 1.9 * ratio;
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 节点
+    var radius = Math.max(4.5, Math.min(9, gap * 0.42));
+    for (var l3 = 0; l3 <= L; l3++) {
+      var vals = acts[l3], mx = 1e-9;
+      for (var q = 0; q < vals.length; q++) mx = Math.max(mx, Math.abs(vals[q]));
+      for (var k2 = 0; k2 < sizes[l3]; k2++) {
+        var pp = pos[l3][k2];
+        var norm = Math.max(-1, Math.min(1, vals[k2] / mx));
+        ctx.beginPath();
+        ctx.arc(pp[0], pp[1], radius, 0, Math.PI * 2);
+        if (l3 === 0) {
+          ctx.fillStyle = '#eef0fb';
+          ctx.strokeStyle = '#c9cdf0';
+        } else if (l3 === L) {
+          var outMax = argmax(vals);
+          ctx.fillStyle = k2 === outMax
+            ? COLORS[k2 % COLORS.length]
+            : '#eef0f8';
+          ctx.strokeStyle = k2 === outMax ? COLORS[k2 % COLORS.length] : '#dfe2f0';
+        } else {
+          ctx.fillStyle = diverging(norm);
+          ctx.strokeStyle = 'rgba(90,98,130,.35)';
+        }
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+
+    // 标签
+    ctx.font = '10px system-ui,sans-serif';
+    ctx.fillStyle = '#9aa0b6';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    var names = ['输入'];
+    for (var t2 = 1; t2 < L; t2++) names.push('隐藏 ' + t2);
+    names.push('输出');
+    for (var l4 = 0; l4 <= L; l4++) ctx.fillText(names[l4], colX[l4], 14);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#7b82a0';
+    ctx.font = '10px system-ui,sans-serif';
+    ctx.fillText('x₁', pos[0][0][0] - 22, pos[0][0][1]);
+    if (pos[0].length > 1) ctx.fillText('x₂', pos[0][1][0] - 22, pos[0][1][1]);
+
+    if (sceneOn) {
+      ctx.textAlign = 'left';
+      for (var k3 = 0; k3 < sizes[L]; k3++) {
+        ctx.fillStyle = '#7b82a0';
+        ctx.fillText(className(k3), pos[L][k3][0] + 14, pos[L][k3][1]);
+      }
+    } else {
+      ctx.textAlign = 'right';
+      for (var k3b = 0; k3b < sizes[L]; k3b++) {
+        ctx.fillStyle = '#7b82a0';
+        ctx.fillText('C' + (k3b + 1), pos[L][k3b][0] + 20, pos[L][k3b][1]);
+      }
+    }
+  }
+
+  // ============================================================
+  // 8. 参数热力图
+  // ============================================================
+  function buildHeat() {
+    var box = $('#heat');
+    box.innerHTML = '';
+    var L = state.sizes.length - 1;
+    var sup = ['¹', '²', '³', '⁴'];
+    for (var l = 0; l < L; l++) {
+      var fo = state.sizes[l + 1], fi = state.sizes[l];
+      var block = document.createElement('div');
+      block.className = 'heat-block';
+      var cap = document.createElement('div');
+      cap.className = 'heat-cap';
+      cap.innerHTML = '<span>W⁽' + sup[l] + '⁾ · ' + fo + ' × ' + fi + '</span><b id="hmax' + l + '">—</b>';
+      var cv = document.createElement('canvas');
+      cv.className = 'heat-cv';
+      cv.dataset.layer = String(l);
+      block.appendChild(cap);
+      block.appendChild(cv);
+      box.appendChild(block);
+    }
+  }
+
+  function drawHeat() {
+    var cvs = document.querySelectorAll('.heat-cv');
+    for (var idx = 0; idx < cvs.length; idx++) {
+      var cv = cvs[idx];
+      var l = parseInt(cv.dataset.layer, 10);
+      var fi = state.sizes[l], fo = state.sizes[l + 1];
+      var w = Math.max(60, cv.parentElement.clientWidth);
+      var cellH = Math.max(5, Math.min(15, Math.floor(96 / fo)));
+      var h = fo * cellH;
+      var ctx = fitCanvas(cv, w, h);
+      ctx.clearRect(0, 0, w, h);
+
+      var maxAbs = 1e-9;
+      for (var o = 0; o < fo; o++)
+        for (var i = 0; i < fi; i++) maxAbs = Math.max(maxAbs, Math.abs(state.W[l][o][i]));
+
+      var cellW = w / fi;
+      for (var o2 = 0; o2 < fo; o2++) {
+        for (var i2 = 0; i2 < fi; i2++) {
+          var v = state.W[l][o2][i2] / maxAbs;
+          ctx.fillStyle = diverging(v);
+          ctx.fillRect(i2 * cellW + 0.5, o2 * cellH + 0.5, cellW - 1, cellH - 1);
+        }
+      }
+      var lab = document.getElementById('hmax' + l);
+      if (lab) lab.textContent = 'max|w| ' + maxAbs.toFixed(2);
+    }
+  }
+
+  // ============================================================
+  // 9. 指标面板
+  // ============================================================
+  function countParams() {
+    var n = 0;
+    for (var l = 0; l < state.sizes.length - 1; l++)
+      n += state.sizes[l] * state.sizes[l + 1] + state.sizes[l + 1];
+    return n;
+  }
+
+  function updateStats() {
+    var grid = $('#statGrid');
+    var sup = ['¹', '²', '³', '⁴'];
+    grid.innerHTML =
+      '<div class="stat"><div class="k">参数量 W + b</div><div class="v">' + countParams() + '</div></div>' +
+      '<div class="stat"><div class="k">迭代步数</div><div class="v">' + state.step + '</div></div>' +
+      '<div class="stat"><div class="k">交叉熵损失</div><div class="v">' + (state.loss ? state.loss.toFixed(3) : '—') + '</div></div>' +
+      '<div class="stat"><div class="k">训练集准确率</div><div class="v">' + (state.step ? (state.acc * 100).toFixed(1) + '<small>%</small>' : '—') + '</div></div>';
+
+    var gm = 1e-9;
+    for (var i = 0; i < state.gradNorm.length; i++) gm = Math.max(gm, state.gradNorm[i]);
+    var html = '';
+    for (var l = 0; l < state.gradNorm.length; l++) {
+      var v = state.gradNorm[l];
+      var pct = Math.min(100, (v / gm) * 100);
+      html += '<div class="gn"><div class="gn-hd"><span>‖∂L/∂W⁽' + sup[l] + '⁾‖</span><em>' + v.toFixed(4) + '</em></div>' +
+        '<div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div></div>';
+    }
+    $('#gradBox').innerHTML = html;
+
+    $('#lossHint').textContent = state.loss ? 'loss ' + state.loss.toFixed(3) : '—';
+    $('#accHint').textContent = state.step ? 'acc ' + (state.acc * 100).toFixed(1) + '%' : '—';
+    $('#paramHint').textContent = '共 ' + countParams() + ' 个参数';
+    $('#statusHint').textContent = state.running ? '训练中 · 第 ' + state.step + ' 步' : '已暂停 · 第 ' + state.step + ' 步';
+  }
+
+  // ============================================================
+  // 10. 图例与生活场景
+  // ============================================================
+  function className(c) {
+    var sc = SCENES[state.dataset];
+    return (state.sceneMode && sc) ? sc.classes[c] : '类别 ' + (c + 1);
+  }
+
+  function buildLegend() {
+    var box = $('#legend');
+    var html = '';
+    for (var c = 0; c < state.classes; c++) {
+      html += '<div class="item"><span class="dot" style="background:' + COLORS[c % COLORS.length] + '"></span>' + className(c) + '</div>';
+    }
+    html += '<div class="sep"></div>' +
+      '<div class="item"><span class="dot" style="background:#6366f1"></span>决策区域越深 = 模型越笃定</div>';
+    box.innerHTML = html;
+  }
+
+  function renderScene() {
+    var sc = SCENES[state.dataset];
+    var box = $('#scene');
+    if (state.sceneMode && sc) {
+      box.style.display = '';
+      box.innerHTML = '<div class="scene-tt">' + sc.title + '</div><div class="scene-story">' + sc.story + '</div>';
+      $('#exIn1').textContent = sc.in1;
+      $('#exIn2').textContent = sc.in2;
+    } else {
+      box.style.display = 'none';
+      $('#exIn1').textContent = '指标 x₁';
+      $('#exIn2').textContent = '指标 x₂';
+    }
+  }
+
+  // ============================================================
+  // 11. 重置与交互
+  // ============================================================
+  function hiddenLayers() {
+    var v = $('#hidden').value;
+    if (v.indexOf('x') >= 0) {
+      var parts = v.split('x');
+      var n = parseInt(parts[0], 10), times = parseInt(parts[1], 10), out = [];
+      for (var i = 0; i < times; i++) out.push(n);
+      return out;
+    }
+    return [parseInt(v, 10)];
+  }
+
+  function reset(newData) {
+    if (newData) {
+      var d = genData(state.dataset);
+      state.data = d.data;
+      state.classes = d.classes;
+      state.hover = null;
+    }
+    state.sizes = [2].concat(hiddenLayers()).concat([state.classes]);
+    initParams();
+    state.step = 0;
+    state.losses = [];
+    state.loss = 0;
+    state.acc = 0;
+    state.dirty = true;
+    buildHeat();
+    buildLegend();
+    renderScene();
+    drawBoundary();
+    drawHeat();
+    drawLoss();
+    drawNet();
+    updateStats();
+  }
+
+  function bind() {
+    $('#playBtn').addEventListener('click', function () {
+      state.running = !state.running;
+      this.textContent = state.running ? '暂停训练' : '开始训练';
+      this.classList.toggle('primary', !state.running);
+      this.classList.toggle('ghost', state.running);
+      updateStats();
+    });
+
+    $('#stepBtn').addEventListener('click', function () {
+      trainStep();
+      state.dirty = true;
+      drawBoundary(); drawNet(); drawLoss(); drawHeat(); updateStats();
+    });
+
+    $('#resetBtn').addEventListener('click', function () { reset(false); });
+
+    $('#dataset').addEventListener('change', function () {
+      state.dataset = this.value;
+      reset(true);
+    });
+    $('#sceneMode').addEventListener('change', function () {
+      state.sceneMode = this.checked;
+      buildLegend();
+      renderScene();
+      drawBoundary();
+      drawNet();
+    });
+    $('#hidden').addEventListener('change', function () { reset(false); });
+    $('#act').addEventListener('change', function () {
+      state.act = this.value;
+      reset(false);
+    });
+
+    $('#lr').addEventListener('input', function () {
+      state.lr = parseInt(this.value, 10) / 100;
+      $('#lrVal').textContent = state.lr.toFixed(3);
+    });
+    $('#speed').addEventListener('input', function () {
+      state.speed = parseInt(this.value, 10);
+      $('#speedVal').textContent = state.speed;
+    });
+
+    var bc = $('#boundary');
+    function probeFromEvent(e) {
+      var r = bc.getBoundingClientRect();
+      var mx = (e.clientX - r.left) / r.width;
+      var my = (e.clientY - r.top) / r.height;
+      if (mx < 0 || mx > 1 || my < 0 || my > 1) return null;
+      return {
+        x: (mx - 0.5) * 2 * DOMAIN,
+        y: (0.5 - my) * 2 * DOMAIN
+      };
+    }
+    bc.addEventListener('mousemove', function (e) {
+      var p = probeFromEvent(e);
+      state.hover = p;
+      if (p) {
+        var out = forward([p.x, p.y]).out;
+        var bi = argmax(out);
+        var cls = COLORS[bi % COLORS.length];
+        $('#probeHint').innerHTML = 'x=(' + p.x.toFixed(2) + ', ' + p.y.toFixed(2) + ') → <b style="color:' +
+          cls + '">' + className(bi) + '</b> · p=' + (out[bi] * 100).toFixed(1) + '%';
+      } else {
+        $('#probeHint').textContent = '移动鼠标查看单点前向传播';
+      }
+      state.dirty = true;
+    });
+    bc.addEventListener('mouseleave', function () {
+      state.hover = null;
+      $('#probeHint').textContent = '移动鼠标查看单点前向传播';
+      state.dirty = true;
+    });
+
+    window.addEventListener('resize', function () { state.dirty = true; });
+  }
+
+  // ============================================================
+  // 12. 主循环
+  // ============================================================
+  var tick = 0;
+  function refresh(force) {
+    drawNet();
+    drawLoss();
+    if (force || tick % 6 === 0) {
+      drawBoundary();
+      drawHeat();
+      updateStats();
+    }
+  }
+
+  function loop() {
+    tick++;
+    if (state.running) {
+      for (var i = 0; i < state.speed; i++) trainStep();
+      if (tick % 6 === 0) refresh(false);
+      else { drawLoss(); drawNet(); }
+      if (tick % 12 === 0) updateStats();
+      state.dirty = false;
+    } else if (state.dirty) {
+      refresh(true);
+      state.dirty = false;
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ============================================================
+  // 启动
+  // ============================================================
+  $('#lrVal').textContent = state.lr.toFixed(3);
+  $('#speedVal').textContent = state.speed;
+  bind();
+  reset(true);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

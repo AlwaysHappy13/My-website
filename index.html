@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AlwaysHappy13 // CYBER PORTFOLIO</title>
+  <meta name="description" content="赛博朋克风格的个人主页，内置 MLP 机器学习交互式可视化项目链接">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div class="scanlines" aria-hidden="true"></div>
+  <div class="grid-floor" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="返回顶部">
+      <span class="brand-mark">AK</span>
+      <span class="brand-text">_// PORTFOLIO</span>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a href="#home">HOME</a>
+      <a href="#featured">MLP LINK</a>
+      <a href="#contact">CONTACT</a>
+    </nav>
+    <div class="status-chip"><span class="dot"></span> SYSTEM ONLINE</div>
+  </header>
+
+  <main>
+    <section class="hero" id="home">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="bracket">[</span> IDENTITY VERIFIED <span class="bracket">]</span></p>
+        <h1 class="glitch" data-text="AlwaysHappy13">AlwaysHappy13</h1>
+        <h2 class="hero-role">FULL-STACK DEV <span class="slash">//</span> CYBER EXPLORER</h2>
+        <p class="hero-desc">
+          在代码与霓虹之间游走。这里收录了我的机器学习实验与在线足迹——
+          一个运行在 GitHub Pages 上的赛博空间节点。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#featured">查看 MLP 项目 <span>→</span></a>
+          <a class="btn btn-ghost" href="#contact">建立连接 <span>↗</span></a>
+        </div>
+        <div class="hero-meta">
+          <div class="meta-item"><span class="meta-label">LOCATION</span><span class="meta-value">CYBERSPACE / CN</span></div>
+          <div class="meta-item"><span class="meta-label">STATUS</span><span class="meta-value accent">BUILDING</span></div>
+        </div>
+      </div>
+
+      <div class="hero-console" aria-label="终端信息面板">
+        <div class="console-bar">
+          <span class="console-dots"><i></i><i></i><i></i></span>
+          <span class="console-title">root@cyberdeck:~</span>
+          <span class="console-badge">SECURE</span>
+        </div>
+        <div class="console-body">
+          <pre id="terminal-output" aria-live="polite"></pre>
+          <div class="console-line"><span class="prompt">&gt;</span><span class="cursor"></span></div>
+        </div>
+        <div class="console-footer">
+          <span>SYS_LOAD</span>
+          <div class="meter"><i></i></div>
+          <span class="pink">42%</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="ticker" aria-label="技术栈滚动展示">
+      <div class="ticker-track" id="ticker-track"></div>
+    </section>
+
+    <section class="section featured" id="featured">
+      <div class="section-head">
+        <span class="section-index">01 //</span>
+        <h2>精选链接 <span class="en">FEATURED_LINK</span></h2>
+        <span class="repo-source">GITHUB // MLP-</span>
+      </div>
+      <p class="section-lead">我的机器学习项目仓库，已接入这个赛博空间节点。</p>
+
+      <article class="feature-card reveal">
+        <div class="feature-visual" aria-hidden="true">
+          <div class="neural-node n1"></div>
+          <div class="neural-node n2"></div>
+          <div class="neural-node n3"></div>
+          <div class="neural-node n4"></div>
+          <div class="neural-node n5"></div>
+          <svg viewBox="0 0 240 200" preserveAspectRatio="none">
+            <path d="M20 40 L120 100 M20 100 L120 100 M20 160 L120 100 M120 100 L220 50 M120 100 L220 100 M120 100 L220 150" />
+          </svg>
+          <span class="visual-label">W · b · ∇</span>
+        </div>
+        <div class="feature-body">
+          <span class="feature-tag">MACHINE LEARNING / INTERACTIVE</span>
+          <h3>MLP 参数学习 · 交互式可视化</h3>
+          <p>
+            从零实现的多层感知机训练演示：前向传播、反向传播与动量 SGD 全部用原生 JavaScript 手写，
+            实时观察决策边界、权重热力图与损失曲线如何演化。
+          </p>
+          <div class="feature-meta">
+            <span class="skill">JavaScript</span>
+            <span class="skill">Neural Network</span>
+            <span class="skill">No Dependency</span>
+          </div>
+          <div class="feature-actions">
+            <a class="feature-cta" href="https://github.com/AlwaysHappy13/MLP-" target="_blank" rel="noopener">查看 GitHub 仓库 <b>↗</b></a>
+            <a class="feature-cta secondary" href="mlp-visualization/index.html" target="_blank" rel="noopener">打开在线演示 <b>→</b></a>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="section contact" id="contact">
+      <div class="section-head">
+        <span class="section-index">02 //</span>
+        <h2>建立连接 <span class="en">OPEN_CHANNEL</span></h2>
+      </div>
+      <div class="contact-panel reveal">
+        <p class="contact-lead">有想法？发起一次信号传输。</p>
+        <div class="contact-actions">
+          <a class="btn btn-primary" id="email-link" href="mailto:1197098496@qq.com">发送邮件 <span>↗</span></a>
+          <button class="btn btn-ghost" id="copy-email" type="button">复制邮箱 <span>⧉</span></button>
+        </div>
+        <p class="contact-note" id="copy-note" aria-live="polite"></p>
+        <div class="contact-links">
+          <a id="github-link" href="https://github.com/AlwaysHappy13" target="_blank" rel="noopener">GITHUB ↗</a>
+          <a href="#home">BACK TO TOP ↑</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>© <span id="year"></span> AlwaysHappy13</span>
+    <span class="footer-glitch" data-text="POWERED BY GITHUB PAGES">POWERED BY GITHUB PAGES</span>
+    <span>NO FRAMEWORK // PURE CSS + JS</span>
+  </footer>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
